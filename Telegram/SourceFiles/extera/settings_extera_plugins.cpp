@@ -434,7 +434,7 @@ void ExteraPluginsSection::rebuild() {
 
 	const auto stateLine = engine.isRunning()
 		? u"SDK %1  ·  Активно %2 из %3"_q
-			.arg(kSdkVersion)
+			.arg(QString::fromLatin1(kSdkVersion))
 			.arg(loadedCount)
 			.arg(plugins.size())
 		: (engine.lastError().isEmpty()

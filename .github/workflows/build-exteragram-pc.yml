@@ -30,7 +30,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python 3.13
         uses: actions/setup-python@v5
@@ -79,7 +79,7 @@ jobs:
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
 
       - name: Checkout tdesktop fork with submodules
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           path: TBuild\exteraGram-Desktop
@@ -110,16 +110,18 @@ jobs:
           nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
           nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
 
-      - name: Cache ThirdParty
-        uses: actions/cache@v4
+      - name: Restore ThirdParty cache
+        id: cache-third-party
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: ${{ runner.OS }}-x64-third-party-${{ env.CACHE_KEY }}
           restore-keys: |
             ${{ runner.OS }}-x64-third-party-
 
-      - name: Cache Libraries (win64)
-        uses: actions/cache@v4
+      - name: Restore Libraries cache (win64)
+        id: cache-libs
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.LibrariesPath }}
           key: ${{ runner.OS }}-x64-libs-${{ env.BUILD_CONFIG }}-${{ env.CACHE_KEY }}
@@ -130,10 +132,12 @@ jobs:
       - name: Prepare tdesktop libraries
         run: |
           set CARGO_INCREMENTAL=0
+          set SKIP_DUMPSYMS=1
+          set PRUNE_QT_BUILD=1
           if /I "%BUILD_CONFIG%"=="Debug" (
             %TBUILD%\exteraGram-Desktop\Telegram\build\prepare\win.bat skip-release silent
           ) else (
-            %TBUILD%\exteraGram-Desktop\Telegram\build\prepare\win.bat silent
+            %TBUILD%\exteraGram-Desktop\Telegram\build\prepare\win.bat skip-debug silent
           )
 
       - name: Prune intermediate build files
@@ -142,6 +146,21 @@ jobs:
           if [ -f "$TBUILD/exteraGram-Desktop/Telegram/build/libraries_prune.sh" ]; then
             bash "$TBUILD/exteraGram-Desktop/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
           fi
+          df -h /c || true
+
+      - name: Save ThirdParty cache
+        if: steps.cache-third-party.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: ${{ steps.cache-third-party.outputs.cache-primary-key }}
+
+      - name: Save Libraries cache (win64)
+        if: steps.cache-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: ${{ steps.cache-libs.outputs.cache-primary-key }}
 
       - name: Configure and compile exteraGram PC
         run: |
@@ -152,9 +171,11 @@ jobs:
             -D TDESKTOP_API_HASH=d524b414d21f4d37f08684c1df41ac9c ^
             -D CMAKE_CONFIGURATION_TYPES=%BUILD_CONFIG% ^
             -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D DESKTOP_APP_ENABLE_LTO=OFF ^
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
-          cmake --build ..\out --config %BUILD_CONFIG% --parallel
+          cmake --build ..\out --config %BUILD_CONFIG% --target Telegram TelegramWidgetHelper --parallel
 
       - name: Package portable exteraGram PC bundle
         shell: pwsh
@@ -165,8 +186,14 @@ jobs:
             throw "Expected compiled binary not found: $outExe"
           }
           $pkg = "$env:GITHUB_WORKSPACE\artifact\exteraGramPC"
-          New-Item -ItemType Directory -Force -Path "$pkg\python", "$pkg\extera_runtime", "$pkg\plugins", "$pkg\themes" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$pkg\python", "$pkg\extera_runtime", "$pkg\plugins", "$pkg\themes", "$pkg\TelegramForcePortable" | Out-Null
+          New-Item -ItemType File -Force -Path "$pkg\TelegramForcePortable\.keep" | Out-Null
           Copy-Item -Force $outExe "$pkg\exteraGramPC.exe"
+          $helperExe = "$repo\out\$env:BUILD_CONFIG\modules\x64\TelegramWidgetHelper.exe"
+          if (Test-Path $helperExe) {
+            New-Item -ItemType Directory -Force -Path "$pkg\modules\x64" | Out-Null
+            Copy-Item -Force $helperExe "$pkg\modules\x64\TelegramWidgetHelper.exe"
+          }
           Copy-Item -Recurse -Force "$repo\extera_runtime\*" "$pkg\extera_runtime\"
           Get-ChildItem -Recurse -Directory "$pkg\extera_runtime" -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
           Copy-Item -Force "$repo\extera_runtime\default_plugins\*.plugin" "$pkg\plugins\"
@@ -187,7 +214,7 @@ jobs:
           Get-Item $zipOut | Select-Object Name, Length
 
       - name: Upload Windows portable bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: exteraGram-PC-13.2.2-win64-${{ env.BUILD_CONFIG }}
           path: exteraGram-PC-13.2.2-win64.zip

@@ -94,7 +94,7 @@ void Config::update(Fn<void(SettingsData&)> mutator) {
 
 QJsonObject Config::toJson() const {
 	return QJsonObject{
-		{ u"version"_q, kVersion },
+		{ u"version"_q, QString::fromLatin1(kVersion) },
 		{ u"ghostMode"_q, _data.ghostMode },
 		{ u"dontReadMessages"_q, _data.dontReadMessages },
 		{ u"dontReadStories"_q, _data.dontReadStories },
@@ -125,41 +125,41 @@ QJsonObject Config::toJson() const {
 }
 
 void Config::fromJson(const QJsonObject &obj) {
-	const auto getBool = [&](QLatin1String key, bool def) {
+	const auto getBool = [&](const QString &key, bool def) {
 		return obj.contains(key) ? obj.value(key).toBool(def) : def;
 	};
-	const auto getInt = [&](QLatin1String key, int def) {
+	const auto getInt = [&](const QString &key, int def) {
 		return obj.contains(key) ? obj.value(key).toInt(def) : def;
 	};
-	const auto getStr = [&](QLatin1String key, const QString &def) {
+	const auto getStr = [&](const QString &key, const QString &def) {
 		return obj.contains(key) ? obj.value(key).toString(def) : def;
 	};
-	_data.ghostMode = getBool(qstr("ghostMode"), _data.ghostMode);
-	_data.dontReadMessages = getBool(qstr("dontReadMessages"), _data.dontReadMessages);
-	_data.dontReadStories = getBool(qstr("dontReadStories"), _data.dontReadStories);
-	_data.dontSendTyping = getBool(qstr("dontSendTyping"), _data.dontSendTyping);
-	_data.keepOffline = getBool(qstr("keepOffline"), _data.keepOffline);
-	_data.readOnSend = getBool(qstr("readOnSend"), _data.readOnSend);
-	_data.antiRecall = getBool(qstr("antiRecall"), _data.antiRecall);
-	_data.enableAdBlock = getBool(qstr("enableAdBlock"), _data.enableAdBlock);
-	_data.hidePhoneNumber = getBool(qstr("hidePhoneNumber"), _data.hidePhoneNumber);
-	_data.themePreset = getStr(qstr("themePreset"), _data.themePreset);
-	_data.accentColor = getStr(qstr("accentColor"), _data.accentColor);
-	_data.avatarCorners = std::clamp(getInt(qstr("avatarCorners"), _data.avatarCorners), 0, 28);
-	_data.sectionRadius = std::clamp(getInt(qstr("sectionRadius"), _data.sectionRadius), 4, 24);
-	_data.hideStories = getBool(qstr("hideStories"), _data.hideStories);
-	_data.formatTimeWithSeconds = getBool(qstr("formatTimeWithSeconds"), _data.formatTimeWithSeconds);
-	_data.disableNumberRounding = getBool(qstr("disableNumberRounding"), _data.disableNumberRounding);
-	_data.useSystemFonts = getBool(qstr("useSystemFonts"), _data.useSystemFonts);
-	_data.showIdAndDc = std::clamp(getInt(qstr("showIdAndDc"), _data.showIdAndDc), 0, 2);
-	_data.filterZalgo = getBool(qstr("filterZalgo"), _data.filterZalgo);
-	_data.inlineResults = getBool(qstr("inlineResults"), _data.inlineResults);
-	_data.translationProvider = std::clamp(getInt(qstr("translationProvider"), _data.translationProvider), 0, 2);
-	_data.targetLang = getStr(qstr("targetLang"), _data.targetLang);
-	_data.exportWatermark = getBool(qstr("exportWatermark"), _data.exportWatermark);
-	_data.pluginsEngine = getBool(qstr("pluginsEngine"), _data.pluginsEngine);
-	_data.pluginsSafeMode = getBool(qstr("pluginsSafeMode"), _data.pluginsSafeMode);
-	_data.pluginsDevMode = getBool(qstr("pluginsDevMode"), _data.pluginsDevMode);
+	_data.ghostMode = getBool(u"ghostMode"_q, _data.ghostMode);
+	_data.dontReadMessages = getBool(u"dontReadMessages"_q, _data.dontReadMessages);
+	_data.dontReadStories = getBool(u"dontReadStories"_q, _data.dontReadStories);
+	_data.dontSendTyping = getBool(u"dontSendTyping"_q, _data.dontSendTyping);
+	_data.keepOffline = getBool(u"keepOffline"_q, _data.keepOffline);
+	_data.readOnSend = getBool(u"readOnSend"_q, _data.readOnSend);
+	_data.antiRecall = getBool(u"antiRecall"_q, _data.antiRecall);
+	_data.enableAdBlock = getBool(u"enableAdBlock"_q, _data.enableAdBlock);
+	_data.hidePhoneNumber = getBool(u"hidePhoneNumber"_q, _data.hidePhoneNumber);
+	_data.themePreset = getStr(u"themePreset"_q, _data.themePreset);
+	_data.accentColor = getStr(u"accentColor"_q, _data.accentColor);
+	_data.avatarCorners = std::clamp(getInt(u"avatarCorners"_q, _data.avatarCorners), 0, 28);
+	_data.sectionRadius = std::clamp(getInt(u"sectionRadius"_q, _data.sectionRadius), 4, 24);
+	_data.hideStories = getBool(u"hideStories"_q, _data.hideStories);
+	_data.formatTimeWithSeconds = getBool(u"formatTimeWithSeconds"_q, _data.formatTimeWithSeconds);
+	_data.disableNumberRounding = getBool(u"disableNumberRounding"_q, _data.disableNumberRounding);
+	_data.useSystemFonts = getBool(u"useSystemFonts"_q, _data.useSystemFonts);
+	_data.showIdAndDc = std::clamp(getInt(u"showIdAndDc"_q, _data.showIdAndDc), 0, 2);
+	_data.filterZalgo = getBool(u"filterZalgo"_q, _data.filterZalgo);
+	_data.inlineResults = getBool(u"inlineResults"_q, _data.inlineResults);
+	_data.translationProvider = std::clamp(getInt(u"translationProvider"_q, _data.translationProvider), 0, 2);
+	_data.targetLang = getStr(u"targetLang"_q, _data.targetLang);
+	_data.exportWatermark = getBool(u"exportWatermark"_q, _data.exportWatermark);
+	_data.pluginsEngine = getBool(u"pluginsEngine"_q, _data.pluginsEngine);
+	_data.pluginsSafeMode = getBool(u"pluginsSafeMode"_q, _data.pluginsSafeMode);
+	_data.pluginsDevMode = getBool(u"pluginsDevMode"_q, _data.pluginsDevMode);
 }
 
 QByteArray Config::exportBackupJson() const {

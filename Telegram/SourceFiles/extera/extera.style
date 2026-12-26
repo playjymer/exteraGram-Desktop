@@ -34,7 +34,9 @@ exteraMonoBox: FlatLabel(defaultFlatLabel) {
 }
 
 exteraCodeField: InputField(defaultInputField) {
-	font: font(12px);
+	style: TextStyle(defaultTextStyle) {
+		font: font(12px);
+	}
 	textMargins: margins(8px, 8px, 8px, 8px);
 	heightMin: 200px;
 	heightMax: 360px;

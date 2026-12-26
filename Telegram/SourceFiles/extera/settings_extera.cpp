@@ -95,8 +95,8 @@ void ExteraSection::setupContent(
 		}
 	}
 	const auto summary = u"exteraGram %1  ·  tdesktop 7.5.4  ·  Python SDK %2  ·  Плагины: %3/%4"_q
-		.arg(kVersion)
-		.arg(kSdkVersion)
+		.arg(QString::fromLatin1(kVersion))
+		.arg(QString::fromLatin1(kSdkVersion))
 		.arg(activeCount)
 		.arg(plugins.size());
 	content->add(
