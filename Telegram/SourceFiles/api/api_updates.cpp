@@ -55,6 +55,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_stories.h"
 #include "data/data_user.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugin_engine.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_helpers.h"
@@ -1151,6 +1153,12 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
 			Assert(updateIn >= 0);
 		}
 	}
+	if (isOnline
+		&& (Extera::Config::Instance().keepOffline()
+			|| Extera::PluginEngine::Instance().shouldCancelPreRequest(
+				u"TL_account_updateStatus"_q))) {
+		isOnline = false;
+	}
 	auto ms = crl::now();
 	if (isOnline != _lastWasOnline
 		|| (isOnline && _lastSetOnline + config.onlineUpdatePeriod <= ms)
@@ -1555,6 +1563,20 @@ void Updates::applyUpdateNoPtsCheck(const MTPUpdate &update) {
 
 	case mtpc_updateDeleteMessages: {
 		const auto &d = update.c_updateDeleteMessages();
+		QJsonArray ids;
+		for (const auto &msgId : d.vmessages().v) {
+			ids.append(qint64(msgId.v));
+		}
+		const auto preserve = Extera::Config::Instance().antiRecall()
+			|| Extera::PluginEngine::Instance().shouldPreserveUpdate(
+				u"TL_updateDeleteMessages"_q,
+				QJsonObject{ { u"messages"_q, ids } });
+		if (preserve) {
+			for (const auto &msgId : d.vmessages().v) {
+				Extera::Config::Instance().markMessageDeleted(0, msgId.v);
+			}
+			break;
+		}
 		_session->data().processNonChannelMessagesDeleted(d.vmessages().v);
 	} break;
 
@@ -1619,9 +1641,27 @@ void Updates::applyUpdateNoPtsCheck(const MTPUpdate &update) {
 
 	case mtpc_updateDeleteChannelMessages: {
 		const auto &d = update.c_updateDeleteChannelMessages();
-		_session->data().processMessagesDeleted(
-			peerFromChannel(d.vchannel_id().v),
-			d.vmessages().v);
+		const auto peerId = peerFromChannel(d.vchannel_id().v);
+		QJsonArray ids;
+		for (const auto &msgId : d.vmessages().v) {
+			ids.append(qint64(msgId.v));
+		}
+		const auto preserve = Extera::Config::Instance().antiRecall()
+			|| Extera::PluginEngine::Instance().shouldPreserveUpdate(
+				u"TL_updateDeleteChannelMessages"_q,
+				QJsonObject{
+					{ u"channel_id"_q, qint64(d.vchannel_id().v) },
+					{ u"messages"_q, ids },
+				});
+		if (preserve) {
+			for (const auto &msgId : d.vmessages().v) {
+				Extera::Config::Instance().markMessageDeleted(
+					peerId.value,
+					msgId.v);
+			}
+			break;
+		}
+		_session->data().processMessagesDeleted(peerId, d.vmessages().v);
 	} break;
 
 	case mtpc_updatePinnedMessages: {

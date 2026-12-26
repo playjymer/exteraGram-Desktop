@@ -1,0 +1,107 @@
+// exteraGram PC - /unslop Graphite palette with single accent #e83030
+windowBg: #141415;
+windowFg: #ededed;
+windowBgOver: #232325;
+windowBgRipple: #2a2a2d;
+windowFgOver: #ededed;
+windowSubTextFg: #a1a1a6;
+windowSubTextFgOver: #ededed;
+windowBoldFg: #ededed;
+windowBoldFgOver: #ededed;
+windowBgActive: #e83030;
+windowFgActive: #ffffff;
+windowActiveTextFg: #e83030;
+windowShadowFg: #000000;
+windowShadowFgFallback: #0f0f10;
+
+activeButtonBg: #e83030;
+activeButtonBgOver: #cf2a2a;
+activeButtonBgRipple: #b92626;
+activeButtonFg: #ffffff;
+activeButtonFgOver: #ffffff;
+activeButtonSecondaryFg: #edededcc;
+activeButtonSecondaryFgOver: #edededcc;
+activeLineFg: #e83030;
+activeLineFgError: #e5484d;
+
+lightButtonBg: #19191b;
+lightButtonBgOver: #232325;
+lightButtonBgRipple: #2a2a2d;
+lightButtonFg: #e83030;
+lightButtonFgOver: #e83030;
+
+menuBg: #19191b;
+menuBgOver: #232325;
+menuBgRipple: #2a2a2d;
+menuIconFg: #85858b;
+menuIconFgOver: #ededed;
+menuSeparatorFg: #ededed14;
+menuFgDisabled: #85858b;
+
+titleBg: #0f0f10;
+titleBgActive: #0f0f10;
+titleButtonBg: #0f0f10;
+titleButtonFg: #85858b;
+titleButtonBgOver: #232325;
+titleButtonFgOver: #ededed;
+titleButtonBgActive: #0f0f10;
+titleButtonFgActive: #a1a1a6;
+titleButtonBgActiveOver: #232325;
+titleButtonFgActiveOver: #ededed;
+titleButtonCloseBg: #0f0f10;
+titleButtonCloseFg: #85858b;
+titleButtonCloseBgOver: #e5484d;
+titleButtonCloseFgOver: #ffffff;
+titleButtonCloseBgActive: #0f0f10;
+titleButtonCloseFgActive: #a1a1a6;
+titleButtonCloseBgActiveOver: #e5484d;
+titleButtonCloseFgActiveOver: #ffffff;
+
+boxBg: #19191b;
+boxTextFg: #ededed;
+boxTitleFg: #ededed;
+boxTitleAdditionalFg: #85858b;
+boxTitleCloseFg: #85858b;
+boxTitleCloseFgOver: #ededed;
+topBarBg: #0f0f10;
+
+dialogsBg: #0f0f10;
+dialogsBgOver: #19191b;
+dialogsBgActive: #3f1c1d;
+dialogsNameFg: #ededed;
+dialogsNameFgOver: #ededed;
+dialogsNameFgActive: #ededed;
+dialogsTextFg: #a1a1a6;
+dialogsTextFgOver: #a1a1a6;
+dialogsTextFgActive: #ededed;
+dialogsUnreadBg: #e83030;
+dialogsUnreadBgOver: #cf2a2a;
+dialogsUnreadBgMuted: #2a2a2d;
+dialogsUnreadBgMutedOver: #85858b;
+dialogsUnreadBgActive: #e83030;
+
+msgInBg: #19191b;
+msgInBgSelected: #232325;
+msgOutBg: #351c1d;
+msgOutBgSelected: #522627;
+msgInShadow: #00000000;
+msgOutShadow: #00000000;
+msgInDateFg: #85858b;
+msgOutDateFg: #a1a1a6;
+msgInReplyBarColor: #e83030;
+msgOutReplyBarColor: #e83030;
+historyTextInFg: #ededed;
+historyTextOutFg: #ededed;
+historyLinkInFg: #e83030;
+historyLinkOutFg: #ededed;
+historyOutIconFg: #e83030;
+historyComposeAreaBg: #0f0f10;
+historyComposeAreaFg: #ededed;
+
+filterInputInactiveBg: #19191b;
+filterInputBorderFg: #ededed14;
+sliderBgInactive: #2a2a2d;
+sliderBgActive: #e83030;
+checkboxFg: #85858b;
+scrollBarBg: #ededed33;
+scrollBarBgOver: #ededed55;

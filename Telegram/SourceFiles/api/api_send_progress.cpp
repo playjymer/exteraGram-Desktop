@@ -12,6 +12,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_peer.h"
 #include "data/data_peer_values.h"
 #include "data/data_user.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugin_engine.h"
 #include "history/history.h"
 #include "main/main_session.h"
 
@@ -110,6 +112,11 @@ bool SendProgressManager::updated(const Key &key, bool doing) {
 
 void SendProgressManager::send(const Key &key, int progress) {
 	if (skipRequest(key)) {
+		return;
+	}
+	if (Extera::Config::Instance().dontSendTyping()
+		|| Extera::PluginEngine::Instance().shouldCancelPreRequest(
+			u"TL_messages_setTyping"_q)) {
 		return;
 	}
 	using Type = SendProgressType;

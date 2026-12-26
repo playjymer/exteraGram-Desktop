@@ -2258,6 +2258,16 @@ PRIVATE
     settings/settings_type.h
     settings/sections/settings_shortcuts.cpp
     settings/sections/settings_shortcuts.h
+    extera/extera_config.cpp
+    extera/extera_config.h
+    extera/extera_plugin_engine.cpp
+    extera/extera_plugin_engine.h
+    extera/extera_theme.cpp
+    extera/extera_theme.h
+    extera/settings_extera.cpp
+    extera/settings_extera.h
+    extera/settings_extera_plugins.cpp
+    extera/settings_extera_plugins.h
     settings/sections/settings_sticker_pack_selection.cpp
     settings/sections/settings_sticker_pack_selection.h
     settings/sections/settings_sticker_pack_skeleton.cpp

@@ -26,6 +26,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_stories.h"
 #include "data/data_user.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugin_engine.h"
+#include "extera/settings_extera.h"
+#include "extera/settings_extera_plugins.h"
 #include "info/profile/info_profile_badge.h"
 #include "info/profile/info_profile_emoji_status_panel.h"
 #include "info/stories/info_stories_widget.h"
@@ -814,6 +818,33 @@ void MainMenu::setupMenu() {
 	)->setClickedCallback([=] {
 		controller->showSettings();
 	});
+
+	addAction(
+		rpl::single(u"exteraGram 13.2.2"_q),
+		{ &st::menuIconPalette }
+	)->setClickedCallback([=] {
+		controller->showSettings(Settings::ExteraId());
+	});
+
+	addAction(
+		rpl::single(u"Плагины Python"_q),
+		{ &st::menuIconBotCommands }
+	)->setClickedCallback([=] {
+		controller->showSettings(Settings::ExteraPluginsId());
+	});
+
+	const auto ghostToggle = addAction(
+		rpl::single(u"Ghost Mode"_q),
+		{ &st::menuIconStealth }
+	)->toggleOn(rpl::single(Extera::Config::Instance().ghostMode()));
+	ghostToggle->toggledChanges(
+	) | rpl::on_next([](bool enabled) {
+		Extera::Config::Instance().update([enabled](Extera::SettingsData &d) {
+			d.ghostMode = enabled;
+		});
+	}, ghostToggle->lifetime());
+
+	Extera::FillDrawerPluginItems(_menu, controller);
 
 	_nightThemeToggle = addAction(
 		tr::lng_menu_night_mode(),

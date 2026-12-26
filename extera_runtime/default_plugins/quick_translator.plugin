@@ -1,0 +1,129 @@
+__id__ = "quick_translator"
+__name__ = "Quick Translator"
+__description__ = "Быстрый перевод перед отправкой (.tr en Привет) и действие в контекстном меню сообщений."
+__author__ = "@exteraSquad"
+__version__ = "1.0.5"
+__icon__ = "msg_translate"
+__min_version__ = "13.2.2"
+__sdk_version__ = ">=1.4.6.5"
+
+from typing import Any
+
+from _bridge import bridge
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.alert import AlertDialogBuilder
+from ui.bulletin import BulletinHelper
+from ui.settings import Divider, Header, Selector, Switch, Text
+
+_LANGS = ["en", "ru", "de", "fr", "es", "ja", "zh-CN"]
+_LANG_LABELS = ["English (en)", "Русский (ru)", "Deutsch (de)", "Français (fr)", "Español (es)", "日本語 (ja)", "中文 (zh-CN)"]
+
+
+class QuickTranslatorPlugin(BasePlugin):
+    def on_plugin_load(self) -> None:
+        self.add_on_send_message_hook(priority=40)
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+                text="Перевести (плагин)",
+                subtext="Quick Translator",
+                icon="msg_translate",
+                on_click=self._translate_from_menu,
+                priority=40,
+            )
+        )
+        self.logger.info("Quick Translator загружен")
+
+    def _default_lang(self) -> str:
+        idx = int(self.get_setting("target_lang_idx", 0) or 0)
+        if 0 <= idx < len(_LANGS):
+            return _LANGS[idx]
+        return "en"
+
+    def _run_translate(self, text: str, target_lang: str) -> str:
+        from extera_runtime.services.translator import translate_text
+
+        result = bridge.run_coro(translate_text(text, target_lang, provider=0), timeout=10.0)
+        if isinstance(result, dict):
+            return str(result.get("translated") or text)
+        return text
+
+    def _translate_from_menu(self, context: dict[str, Any]) -> None:
+        msg = context.get("message") or {}
+        text = str(msg.get("text") or "").strip()
+        if not text:
+            BulletinHelper.show_error("Нет текста для перевода")
+            return
+        lang = self._default_lang()
+        try:
+            translated = self._run_translate(text, lang)
+            (
+                AlertDialogBuilder()
+                .set_title(f"Перевод → {lang.upper()}")
+                .set_message(translated)
+                .set_positive_button("OK", None)
+                .show()
+            )
+        except Exception as exc:
+            BulletinHelper.show_error(f"Ошибка перевода: {exc}")
+
+    def on_send_message_hook(self, account: int, params: Any) -> HookResult:
+        if not self.get_setting("command_enabled", True):
+            return HookResult()
+        text = getattr(params, "message", None)
+        if not isinstance(text, str) or not text.startswith(".tr "):
+            return HookResult()
+
+        rest = text[4:].strip()
+        if not rest:
+            return HookResult()
+        parts = rest.split(" ", 1)
+        if len(parts) == 2 and len(parts[0]) <= 5 and parts[0].replace("-", "").isalpha():
+            lang = parts[0].lower()
+            payload = parts[1]
+        else:
+            lang = self._default_lang()
+            payload = rest
+
+        try:
+            translated = self._run_translate(payload, lang)
+            if self.get_setting("keep_original", False):
+                params.message = f"{translated}\n({payload})"
+            else:
+                params.message = translated
+            BulletinHelper.show_success(f"Переведено → {lang.upper()}")
+            return HookResult(strategy=HookStrategy.MODIFY, params=params)
+        except Exception as exc:
+            BulletinHelper.show_error(f"Ошибка перевода: {exc}")
+            return HookResult()
+
+    def create_settings(self) -> list[Any]:
+        return [
+            Header(text="Quick Translator"),
+            Switch(
+                key="command_enabled",
+                text="Команда .tr перед отправкой",
+                subtext="Пример: .tr en Привет, как дела?",
+                default=True,
+                icon="msg_translate",
+            ),
+            Selector(
+                key="target_lang_idx",
+                text="Язык по умолчанию",
+                default=0,
+                items=_LANG_LABELS,
+                icon="msg_language",
+            ),
+            Switch(
+                key="keep_original",
+                text="Добавлять оригинал в скобках",
+                default=False,
+                icon="msg_edit",
+            ),
+            Divider(),
+            Text(
+                text="Использование",
+                subtext="В чате напишите «.tr en Привет» или «.tr Привет» для перевода на выбранный язык.",
+                accent=True,
+            ),
+        ]

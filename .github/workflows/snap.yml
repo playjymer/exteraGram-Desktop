@@ -9,6 +9,7 @@ on:
       - 'private-ci/**'
       - 'private-ci-*'
       - 'win7-gate-*'
+      - 'extera-*'
     paths-ignore:
       - 'docs/**'
       - '**.md'

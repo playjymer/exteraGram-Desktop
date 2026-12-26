@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/star_gift_box.h"
 #include "boxes/translate_box.h"
 #include "core/application.h"
+#include "extera/extera_config.h"
 #include "core/click_handler_types.h"
 #include "core/ui_integration.h"
 #include "data/business/data_business_common.h"
@@ -238,7 +239,24 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 	return AboutValue(
 		peer
 	) | rpl::map([=](TextWithEntities &&value) {
-		if (ShowPeerIdBelowAbout.value()) {
+		const auto idMode = Extera::Config::Instance().showIdAndDc();
+		if (idMode > 0) {
+			if (!value.empty()) {
+				value.append("\n\n");
+			}
+			const auto raw = peer->id.value & PeerId::kChatTypeMask;
+			const auto isChannel = peer->isChannel();
+			const auto idText = (idMode == 2 && isChannel)
+				? (u"-100"_q + QString::number(raw))
+				: ((idMode == 2 && peer->isChat())
+					? (u"-"_q + QString::number(raw))
+					: QString::number(raw));
+			const auto reg = Extera::EstimateRegDate(raw, !peer->isUser());
+			value.append(u"ID: %1  ·  DC %2  ·  %3"_q
+				.arg(idText)
+				.arg(reg.dcHint)
+				.arg(reg.dateLabel));
+		} else if (ShowPeerIdBelowAbout.value()) {
 			using namespace Ui::Text;
 			if (!value.empty()) {
 				value.append("\n\n");

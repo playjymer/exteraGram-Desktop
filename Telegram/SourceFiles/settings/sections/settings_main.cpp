@@ -28,6 +28,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_cloud_themes.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "extera/settings_extera.h"
+#include "extera/settings_extera_plugins.h"
 #include "info/profile/info_profile_badge.h"
 #include "info/profile/info_profile_emoji_status_panel.h"
 #include "info/profile/info_profile_phone_menu.h"
@@ -436,6 +438,22 @@ void BuildSectionButtons(SectionBuilder &builder) {
 		.targetSection = AdvancedId(),
 		.icon = { &st::menuIconManage },
 		.keywords = { u"performance"_q, u"proxy"_q, u"experimental"_q },
+	});
+
+	builder.addButton({
+		.id = u"main/extera"_q,
+		.title = rpl::single(u"exteraGram 13.2.2"_q),
+		.icon = { &st::menuIconPalette },
+		.onClick = [=] { showOther(ExteraId()); },
+		.keywords = { u"extera"_q, u"exteragram"_q, u"ghost"_q, u"graphite"_q },
+	});
+
+	builder.addButton({
+		.id = u"main/extera_plugins"_q,
+		.title = rpl::single(u"Плагины Python"_q),
+		.icon = { &st::menuIconBotCommands },
+		.onClick = [=] { showOther(ExteraPluginsId()); },
+		.keywords = { u"plugins"_q, u"python"_q, u"sdk"_q, u"extera"_q },
 	});
 
 	builder.addSectionButton({

@@ -1,0 +1,107 @@
+__id__ = "anti_recall"
+__name__ = "Anti-Recall"
+__description__ = "Сохраняет удалённые сообщения и историю редактирования прямо в чате."
+__author__ = "@exteraSquad"
+__version__ = "1.3.0"
+__icon__ = "msg_delete"
+__min_version__ = "13.2.2"
+__sdk_version__ = ">=1.4.6.5"
+
+from typing import Any
+
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.alert import AlertDialogBuilder
+from ui.bulletin import BulletinHelper
+from ui.settings import Divider, Header, Switch, Text
+
+
+class AntiRecallPlugin(BasePlugin):
+    def on_plugin_load(self) -> None:
+        self._deleted_count = 0
+        self._edit_history: dict[str, list[str]] = {}
+        self.add_hook("TL_updateDeleteMessages", priority=20)
+        self.add_hook("TL_updateEditMessage", priority=20)
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+                text="История правок (Anti-Recall)",
+                subtext="Показать прошлые версии",
+                icon="msg_history",
+                on_click=self._show_history,
+                priority=30,
+            )
+        )
+        self.logger.info("Anti-Recall загружен")
+
+    def _show_history(self, context: dict[str, Any]) -> None:
+        msg = context.get("message") or {}
+        key = f"{msg.get('chat_id')}:{msg.get('id')}"
+        hist = self._edit_history.get(key) or msg.get("edit_history") or []
+        if not hist:
+            body = "История редактирования для этого сообщения пуста."
+        else:
+            lines = [f"{i + 1}. {item}" for i, item in enumerate(hist)]
+            lines.append(f"Текущий текст: {msg.get('text', '')}")
+            body = "\n".join(lines)
+        (
+            AlertDialogBuilder()
+            .set_title("Anti-Recall — История правок")
+            .set_message(body)
+            .set_positive_button("Закрыть", None)
+            .show()
+        )
+
+    def on_update_hook(self, update_name: str, account: int, update: Any) -> HookResult:
+        if update_name == "TL_updateDeleteMessages" and self.get_setting("save_deleted", True):
+            self._deleted_count += 1
+            if isinstance(update, dict):
+                update["preserve"] = True
+            if self.get_setting("notify_deleted", True):
+                BulletinHelper.show_info("Anti-Recall: удалённое сообщение сохранено")
+            self.logger.info(f"Сохранено удалённое сообщение (#{self._deleted_count})")
+            return HookResult(strategy=HookStrategy.MODIFY, update=update)
+
+        if update_name == "TL_updateEditMessage" and self.get_setting("save_edits", True):
+            if isinstance(update, dict):
+                key = f"{update.get('chat_id')}:{update.get('message_id')}"
+                old_text = str(update.get("old_text") or "")
+                if old_text:
+                    self._edit_history.setdefault(key, []).append(old_text)
+                self.logger.debug(f"Записана прошлая версия сообщения {key}")
+            return HookResult(strategy=HookStrategy.MODIFY, update=update)
+
+        return HookResult()
+
+    def create_settings(self) -> list[Any]:
+        return [
+            Header(text="Защита сообщений"),
+            Switch(
+                key="save_deleted",
+                text="Сохранять удалённые сообщения",
+                subtext="Перехватывает TL_updateDeleteMessages и оставляет текст видимым",
+                default=True,
+                icon="msg_delete",
+            ),
+            Switch(
+                key="save_edits",
+                text="Записывать историю редактирования",
+                subtext="Перехватывает TL_updateEditMessage",
+                default=True,
+                icon="msg_edit",
+            ),
+            Switch(
+                key="notify_deleted",
+                text="Показывать bulletin при удалении",
+                default=True,
+                icon="msg_notifications",
+            ),
+            Divider(),
+            Text(
+                text=f"Сохранено за сессию: {getattr(self, '_deleted_count', 0)}",
+                subtext="Перехватывает события удаления сообщений в реальном времени",
+                accent=True,
+                on_click=lambda _: BulletinHelper.show_info(
+                    f"Сохранено удалений: {getattr(self, '_deleted_count', 0)}, записей правок: {len(getattr(self, '_edit_history', {}))}"
+                ),
+            ),
+        ]

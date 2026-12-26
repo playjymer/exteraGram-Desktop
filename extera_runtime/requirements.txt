@@ -1,0 +1,5 @@
+# extera_runtime runs on stock Python 3.13 stdlib with zero mandatory packages.
+# Optional enhancements when running outside embeddable Python:
+# watchfiles>=1.0.0   # faster hot-reload instead of stdlib mtime polling
+# aiohttp>=3.10.0     # async HTTP instead of stdlib urllib.request
+# pyperclip>=1.9.0    # OS clipboard fallback (native Qt handles clipboard_copy events)

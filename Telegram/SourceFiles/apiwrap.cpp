@@ -33,6 +33,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_premium.h"
 #include "api/api_reactions_notify_settings.h"
 #include "api/api_read_metrics.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugin_engine.h"
 #include "api/api_rich_tasks.h"
 #include "api/api_ringtones.h"
 #include "api/api_self_destruct.h"
@@ -5153,6 +5155,24 @@ void ApiWrap::sendMessage(
 		textWithTags.text,
 		TextUtilities::ConvertTextTagsToEntities(textWithTags.tags)
 	};
+	if (Extera::Config::Instance().filterZalgo()) {
+		left.text = Extera::FilterZalgo(left.text);
+	}
+	if (!commandOnly) {
+		const auto hook = Extera::PluginEngine::Instance().dispatchSendMessage(
+			0,
+			QString::number(peer->id.value),
+			left.text,
+			message.action.options.sendSilent());
+		if (hook.cancelled) {
+			report(false);
+			return;
+		}
+		if (hook.modified && hook.message != left.text) {
+			left.text = hook.message;
+			left.entities.clear();
+		}
+	}
 	auto prepareFlags = Ui::ItemTextOptions(
 		history,
 		_session->user()).flags;

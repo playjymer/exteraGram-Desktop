@@ -1,0 +1,100 @@
+__id__ = "ghost_mode"
+__name__ = "Ghost Mode"
+__description__ = "Режим невидимки: блокирует статус «печатает...», прочтение сообщений и отправку онлайн-статуса."
+__author__ = "@exteraSquad"
+__version__ = "1.2.0"
+__icon__ = "msg_secret"
+__min_version__ = "13.2.2"
+__sdk_version__ = ">=1.4.6.5"
+
+from typing import Any
+
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.bulletin import BulletinHelper
+from ui.settings import Divider, Header, Switch, Text
+
+
+class GhostModePlugin(BasePlugin):
+    def on_plugin_load(self) -> None:
+        self.add_hook("TL_messages_setTyping", priority=10)
+        self.add_hook("TL_messages_readHistory", priority=10)
+        self.add_hook("TL_account_updateStatus", priority=10)
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.DRAWER_MENU,
+                text="Ghost Mode",
+                subtext="Переключить невидимку",
+                icon="msg_secret",
+                on_click=self._toggle_from_menu,
+                priority=100,
+            )
+        )
+        self.logger.info("Ghost Mode загружен")
+
+    def _toggle_from_menu(self, context: dict[str, Any]) -> None:
+        active = not self.get_setting("master_enabled", False)
+        self.set_setting("master_enabled", active, reload_settings=True)
+        state_text = "включён" if active else "выключен"
+        BulletinHelper.show_info(f"Ghost Mode {state_text}")
+
+    def pre_request_hook(self, request_name: str, account: int, request: Any) -> HookResult:
+        if not self.get_setting("master_enabled", False):
+            return HookResult()
+
+        if request_name == "TL_messages_setTyping" and self.get_setting("block_typing", True):
+            self.logger.debug("Заблокирован TL_messages_setTyping")
+            return HookResult(strategy=HookStrategy.CANCEL)
+
+        if request_name == "TL_messages_readHistory" and self.get_setting("block_read", True):
+            self.logger.debug("Заблокирован TL_messages_readHistory")
+            return HookResult(strategy=HookStrategy.CANCEL)
+
+        if request_name == "TL_account_updateStatus" and self.get_setting("block_online", True):
+            self.logger.debug("Заблокирован TL_account_updateStatus")
+            return HookResult(strategy=HookStrategy.CANCEL)
+
+        return HookResult()
+
+    def create_settings(self) -> list[Any]:
+        return [
+            Header(text="Режим невидимки"),
+            Switch(
+                key="master_enabled",
+                text="Включить Ghost Mode",
+                subtext="Активирует все выбранные фильтры приватности",
+                default=False,
+                icon="msg_secret",
+                on_change=lambda v: BulletinHelper.show_success("Ghost Mode включён" if v else "Ghost Mode выключен"),
+            ),
+            Divider(text="Перехватываемые запросы"),
+            Switch(
+                key="block_typing",
+                text="Скрывать «печатает...»",
+                subtext="Отменяет TL_messages_setTyping",
+                default=True,
+                icon="msg_edit",
+            ),
+            Switch(
+                key="block_read",
+                text="Не отмечать прочитанным",
+                subtext="Отменяет TL_messages_readHistory",
+                default=True,
+                icon="msg_seen",
+            ),
+            Switch(
+                key="block_online",
+                text="Скрывать статус «в сети»",
+                subtext="Отменяет TL_account_updateStatus",
+                default=True,
+                icon="msg_online",
+            ),
+            Divider(),
+            Text(
+                text="Статус перехватчика",
+                subtext="Работает на уровне pre_request_hook — полностью совместимо с exteraGram Android",
+                accent=True,
+                on_click=lambda _: BulletinHelper.show_info(
+                    "Ghost Mode сейчас активен" if self.get_setting("master_enabled", False) else "Ghost Mode сейчас выключен"
+                ),
+            ),
+        ]

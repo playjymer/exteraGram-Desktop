@@ -1,0 +1,45 @@
+/*
+This file is part of exteraGram PC,
+a fork of Telegram Desktop with exteraGram 13.2.2 features and Python plugins.
+*/
+using "ui/basic.style";
+using "ui/widgets/widgets.style";
+using "settings/settings.style";
+
+exteraStatusPadding: margins(24px, 12px, 24px, 12px);
+exteraRowPadding: margins(24px, 8px, 24px, 8px);
+exteraSectionGap: 8px;
+exteraStatusDotSize: 8px;
+
+exteraStatusLabel: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(12px);
+	}
+}
+
+exteraMetaLabel: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(12px);
+	}
+}
+
+exteraMonoBox: FlatLabel(defaultFlatLabel) {
+	textFg: windowFg;
+	minWidth: 320px;
+	style: TextStyle(defaultTextStyle) {
+		font: font(12px);
+	}
+}
+
+exteraCodeField: InputField(defaultInputField) {
+	font: font(12px);
+	textMargins: margins(8px, 8px, 8px, 8px);
+	heightMin: 200px;
+	heightMax: 360px;
+}
+
+exteraButtonRow: SettingsButton(settingsButtonNoIcon) {
+	padding: margins(24px, 8px, 24px, 8px);
+}

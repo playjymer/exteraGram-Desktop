@@ -27,6 +27,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_saved_sublist.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugin_engine.h"
 #include "history/view/history_view_element.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -752,6 +754,17 @@ void Histories::sendReadRequests() {
 
 void Histories::sendReadRequest(not_null<History*> history, State &state) {
 	Expects(state.willReadTill > state.sentReadTill);
+
+	if (Extera::Config::Instance().dontReadMessages()
+		|| Extera::PluginEngine::Instance().shouldCancelPreRequest(
+			history->peer->isChannel()
+				? u"TL_channels_readHistory"_q
+				: u"TL_messages_readHistory"_q)) {
+		state.willReadTill = 0;
+		state.willReadWhen = 0;
+		checkEmptyState(history);
+		return;
+	}
 
 	const auto tillId = state.sentReadTill = base::take(state.willReadTill);
 	state.willReadWhen = 0;

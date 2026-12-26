@@ -1,0 +1,111 @@
+__id__ = "calc_assistant"
+__name__ = "Calc Assistant"
+__description__ = "Вычисляет выражения вида =2^10 + 48 прямо перед отправкой и добавляет быстрые шаблоны в меню чата."
+__author__ = "@exteraSquad"
+__version__ = "1.0.2"
+__icon__ = "msg_bot"
+__min_version__ = "13.2.2"
+__sdk_version__ = ">=1.4.6.5"
+
+import datetime as dt
+import uuid
+from typing import Any
+
+from android_utils import copy_to_clipboard
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.alert import AlertDialogBuilder
+from ui.bulletin import BulletinHelper
+from ui.settings import Divider, Header, Switch, Text
+
+
+class CalcAssistantPlugin(BasePlugin):
+    def on_plugin_load(self) -> None:
+        self.add_on_send_message_hook(priority=60)
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.CHAT_ACTION_MENU,
+                text="Быстрые шаблоны (Calc)",
+                subtext="Дата, timestamp, UUID",
+                icon="msg_info",
+                on_click=self._open_templates,
+                priority=40,
+            )
+        )
+        self.logger.info("Calc Assistant загружен")
+
+    def _open_templates(self, context: dict[str, Any]) -> None:
+        now = dt.datetime.now()
+        options = [
+            f"Дата: {now.strftime('%d.%m.%Y %H:%M')}",
+            f"Unix timestamp: {int(now.timestamp())}",
+            f"UUID4: {uuid.uuid4()}",
+        ]
+
+        def on_pick(dlg: AlertDialogBuilder, index: int) -> None:
+            if 0 <= index < len(options):
+                val = options[index].split(": ", 1)[1]
+                copy_to_clipboard(val)
+                BulletinHelper.show_copied_to_clipboard(f"Скопировано: {val}")
+
+        (
+            AlertDialogBuilder()
+            .set_title("Скопировать шаблон")
+            .set_items(options, on_pick)
+            .set_negative_button("Отмена", None)
+            .show()
+        )
+
+    def on_send_message_hook(self, account: int, params: Any) -> HookResult:
+        if not self.get_setting("enabled", True):
+            return HookResult()
+        text = getattr(params, "message", None)
+        if not isinstance(text, str) or not text.startswith("="):
+            return HookResult()
+
+        expr = text[1:].strip()
+        if not expr:
+            return HookResult()
+
+        from extera_runtime.services.inline_results import safe_eval_math
+
+        result = safe_eval_math(expr, angle_unit="DEGREES", grouping=bool(self.get_setting("grouping", True)))
+        if result is None:
+            return HookResult()
+
+        if self.get_setting("show_expression", True):
+            params.message = f"{expr} = {result}"
+        else:
+            params.message = result
+        return HookResult(strategy=HookStrategy.MODIFY, params=params)
+
+    def create_settings(self) -> list[Any]:
+        return [
+            Header(text="Calc Assistant"),
+            Switch(
+                key="enabled",
+                text="Считать выражения с «=»",
+                subtext="Пример: отправьте =2^10 + 48",
+                default=True,
+                icon="msg_bot",
+            ),
+            Switch(
+                key="show_expression",
+                text="Оставлять исходное выражение",
+                subtext="2^10 + 48 = 1 072 вместо просто 1 072",
+                default=True,
+                icon="msg_edit",
+            ),
+            Switch(
+                key="grouping",
+                text="Разделять разряды пробелами",
+                default=True,
+                icon="msg_stats",
+            ),
+            Divider(),
+            Text(
+                text="Проверить шаблон",
+                subtext="Открывает диалог с датой, timestamp и UUID",
+                accent=True,
+                on_click=lambda _: self._open_templates({}),
+            ),
+        ]

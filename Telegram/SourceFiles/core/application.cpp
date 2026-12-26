@@ -32,6 +32,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/proxy_rotation_manager.h"
 #include "core/ui_integration.h"
 #include "core/version.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugin_engine.h"
 #include "chat_helpers/emoji_keywords.h"
 #include "chat_helpers/stickers_emoji_image_loader.h"
 #include "base/platform/base_platform_global_shortcuts.h"
@@ -303,6 +305,7 @@ Application::~Application() {
 	Shortcuts::Finish();
 
 	Tgw::Runtime::Finish();
+	Extera::PluginEngine::Instance().stop();
 	Ui::Emoji::Clear();
 	Media::Clip::Finish();
 
@@ -467,6 +470,9 @@ void Application::run() {
 
 	DEBUG_LOG(("Application Info: showing."));
 	_lastActivePrimaryWindow->finishFirstShow();
+
+	Extera::Config::Instance().load();
+	Extera::PluginEngine::Instance().start();
 
 	if (!_lastActivePrimaryWindow->locked() && cStartToSettings()) {
 		_lastActivePrimaryWindow->showSettings();

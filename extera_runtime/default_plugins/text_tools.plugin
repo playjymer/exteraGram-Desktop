@@ -1,0 +1,137 @@
+__id__ = "text_tools"
+__name__ = "Text Tools"
+__description__ = "Команды преобразования текста (.shrug, .mock, .reverse, .upper, .spoiler, .flip) и статистика сообщений."
+__author__ = "@exteraSquad"
+__version__ = "1.1.0"
+__icon__ = "msg_edit"
+__min_version__ = "13.2.2"
+__sdk_version__ = ">=1.4.6.5"
+
+from typing import Any
+
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+from ui.alert import AlertDialogBuilder
+from ui.bulletin import BulletinHelper
+from ui.settings import Divider, Header, Input, Selector, Switch, Text
+
+_FLIP_MAP = str.maketrans(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.()",
+    "ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz∀qƆpƎℲפHIſʞ˥WNOԀQɹS┴∩ΛMX⅄Z0ƖᄅƐㄣϛ9ㄥ86¡¿˙)(",
+)
+
+
+class TextToolsPlugin(BasePlugin):
+    def on_plugin_load(self) -> None:
+        self.add_on_send_message_hook(priority=50)
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+                text="Статистика текста",
+                subtext="Символы, слова, строки",
+                icon="msg_stats",
+                on_click=self._show_text_stats,
+                priority=50,
+            )
+        )
+        self.logger.info("Text Tools загружен")
+
+    def _show_text_stats(self, context: dict[str, Any]) -> None:
+        msg = context.get("message") or {}
+        text = str(msg.get("text") or "")
+        chars = len(text)
+        chars_no_sp = len(text.replace(" ", "").replace("\n", ""))
+        words = len(text.split())
+        lines = len(text.splitlines()) or (1 if text else 0)
+        (
+            AlertDialogBuilder()
+            .set_title("Статистика сообщения")
+            .set_message(
+                f"Символов: {chars}\n"
+                f"Без пробелов: {chars_no_sp}\n"
+                f"Слов: {words}\n"
+                f"Строк: {lines}"
+            )
+            .set_positive_button("OK", None)
+            .show()
+        )
+
+    def on_send_message_hook(self, account: int, params: Any) -> HookResult:
+        if not self.get_setting("enabled", True):
+            return HookResult()
+        text = getattr(params, "message", None)
+        if not isinstance(text, str) or not text:
+            return HookResult()
+
+        prefix = str(self.get_setting("prefix", ".") or ".")
+        if not text.startswith(prefix):
+            return HookResult()
+
+        body = text[len(prefix) :]
+        parts = body.split(" ", 1)
+        cmd = parts[0].lower()
+        arg = parts[1] if len(parts) > 1 else ""
+
+        new_text: str | None = None
+        if cmd == "shrug":
+            new_text = f"{arg} ¯\\_(ツ)_/¯".strip() if arg else "¯\\_(ツ)_/¯"
+        elif cmd == "reverse" and arg:
+            new_text = arg[::-1]
+        elif cmd == "upper" and arg:
+            new_text = arg.upper()
+        elif cmd == "lower" and arg:
+            new_text = arg.lower()
+        elif cmd == "mock" and arg:
+            new_text = "".join(ch.upper() if i % 2 == 0 else ch.lower() for i, ch in enumerate(arg))
+        elif cmd == "spoiler" and arg:
+            new_text = f"||{arg}||"
+        elif cmd == "flip" and arg:
+            new_text = arg.translate(_FLIP_MAP)[::-1]
+        elif cmd == "lenny":
+            new_text = f"{arg} ( ͡° ͜ʖ ͡°)".strip() if arg else "( ͡° ͜ʖ ͡°)"
+
+        if new_text is not None:
+            params.message = new_text
+            if self.get_setting("show_toast", False):
+                BulletinHelper.show_simple(f"Команда {prefix}{cmd} применена")
+            return HookResult(strategy=HookStrategy.MODIFY, params=params)
+
+        return HookResult()
+
+    def create_settings(self) -> list[Any]:
+        return [
+            Header(text="Text Tools"),
+            Switch(
+                key="enabled",
+                text="Обрабатывать команды перед отправкой",
+                subtext="Перехватывает сообщения с префиксом через on_send_message_hook",
+                default=True,
+                icon="msg_edit",
+            ),
+            Input(
+                key="prefix",
+                text="Префикс команд",
+                subtext="Например . или ! или /",
+                default=".",
+                icon="msg_pin_code",
+            ),
+            Switch(
+                key="show_toast",
+                text="Показывать уведомление при замене",
+                default=False,
+                icon="msg_notifications",
+            ),
+            Selector(
+                key="style_preset",
+                text="Любимый стиль",
+                default=0,
+                items=["Обычный", "Mock", "Upper", "Reverse"],
+                icon="msg_theme",
+            ),
+            Divider(text="Доступные команды"),
+            Text(
+                text=".shrug [текст]  •  .lenny  •  .reverse <текст>",
+                subtext="Также: .mock, .upper, .lower, .spoiler, .flip",
+                accent=True,
+                on_click=lambda _: BulletinHelper.show_info("Попробуйте отправить: .shrug привет"),
+            ),
+        ]

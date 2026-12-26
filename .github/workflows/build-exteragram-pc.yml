@@ -1,0 +1,200 @@
+name: Build exteraGram PC (Windows x64)
+
+on:
+  push:
+    branches:
+      - 'extera-*'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      build_config:
+        description: 'CMake build configuration'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Release
+          - Debug
+
+concurrency:
+  group: exteragram-pc-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test-runtime:
+    name: Test Python Plugin SDK 1.4.6.5
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+
+      - name: Run extera_runtime and stdio IPC tests
+        run: python -m pytest tests -v
+
+  build-windows-x64:
+    name: Build exteraGramPC.exe (${{ github.event.inputs.build_config || 'Release' }})
+    needs: test-runtime
+    runs-on: windows-latest
+    timeout-minutes: 350
+
+    env:
+      BUILD_CONFIG: ${{ github.event.inputs.build_config || 'Release' }}
+      PREPARE_PATH: 'Telegram/build/prepare/prepare.py'
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Free up runner disk space
+        shell: pwsh
+        run: |
+          $before = (Get-PSDrive C).Free / 1GB
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "$env:LOCALAPPDATA\Docker", "C:\ProgramData\DockerDesktop", "C:\Program Files\PostgreSQL", "C:\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item "C:\ghcup", "C:\cabal", "C:\Program Files\LLVM", "C:\vcpkg", "C:\tools\kotlinc", "C:\tools\php", "C:\tools\Apache24", "C:\tools\nginx-*", "C:\selenium", "C:\SeleniumWebDrivers", "C:\Program Files\R", "C:\Program Files (x86)\R", "C:\rtools*", "C:\Program Files\Google\Chrome*", "C:\Program Files (x86)\Google\Chrome*", "C:\Program Files\Mozilla Firefox*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "C:\ProgramData\Microsoft\VisualStudio\Packages" -Exclude _Instances -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_*, C:\hostedtoolcache\windows\NuGet* -Recurse -Force -ErrorAction SilentlyContinue
+          Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
+          exit 0
+
+      - name: Prepare TBuild directories
+        run: |
+          mkdir %userprofile%\TBuild\Libraries\win64
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Checkout tdesktop fork with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          path: TBuild\exteraGram-Desktop
+
+      - name: Compute SDK and cache key
+        shell: bash
+        run: |
+          DOCPATH=$TBUILD/exteraGram-Desktop/docs/building-win.md
+          SDK="$(grep "SDK version" $DOCPATH | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake || true
+          echo "$(sha256sum $TBUILD/exteraGram-Desktop/$PREPARE_PATH | awk '{ print $1 }')" >> CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "$BUILD_CONFIG" >> CACHE_KEY.txt
+          echo "CACHE_KEY=$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')" >> $GITHUB_ENV
+          git config --global user.email "ci@exteragram-pc.local"
+          git config --global user.name "exteraGram PC CI"
+
+      - name: Setup MSVC 14.44 x64 environment
+        uses: Eden-CI/msvc-dev-cmd@master
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: Configure NuGet sources
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: Cache ThirdParty
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.TBUILD }}\ThirdParty
+          key: ${{ runner.OS }}-x64-third-party-${{ env.CACHE_KEY }}
+          restore-keys: |
+            ${{ runner.OS }}-x64-third-party-
+
+      - name: Cache Libraries (win64)
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.LibrariesPath }}
+          key: ${{ runner.OS }}-x64-libs-${{ env.BUILD_CONFIG }}-${{ env.CACHE_KEY }}
+          restore-keys: |
+            ${{ runner.OS }}-x64-libs-${{ env.BUILD_CONFIG }}-
+            ${{ runner.OS }}-x64-libs-
+
+      - name: Prepare tdesktop libraries
+        run: |
+          set CARGO_INCREMENTAL=0
+          if /I "%BUILD_CONFIG%"=="Debug" (
+            %TBUILD%\exteraGram-Desktop\Telegram\build\prepare\win.bat skip-release silent
+          ) else (
+            %TBUILD%\exteraGram-Desktop\Telegram\build\prepare\win.bat silent
+          )
+
+      - name: Prune intermediate build files
+        shell: bash
+        run: |
+          if [ -f "$TBUILD/exteraGram-Desktop/Telegram/build/libraries_prune.sh" ]; then
+            bash "$TBUILD/exteraGram-Desktop/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+          fi
+
+      - name: Configure and compile exteraGram PC
+        run: |
+          cd %TBUILD%\exteraGram-Desktop\Telegram
+          call configure.bat ^
+            x64 ^
+            -D TDESKTOP_API_ID=611335 ^
+            -D TDESKTOP_API_HASH=d524b414d21f4d37f08684c1df41ac9c ^
+            -D CMAKE_CONFIGURATION_TYPES=%BUILD_CONFIG% ^
+            -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          cmake --build ..\out --config %BUILD_CONFIG% --parallel
+
+      - name: Package portable exteraGram PC bundle
+        shell: pwsh
+        run: |
+          $repo = "$env:TBUILD\exteraGram-Desktop"
+          $outExe = "$repo\out\$env:BUILD_CONFIG\Telegram.exe"
+          if (-not (Test-Path $outExe)) {
+            throw "Expected compiled binary not found: $outExe"
+          }
+          $pkg = "$env:GITHUB_WORKSPACE\artifact\exteraGramPC"
+          New-Item -ItemType Directory -Force -Path "$pkg\python", "$pkg\extera_runtime", "$pkg\plugins", "$pkg\themes" | Out-Null
+          Copy-Item -Force $outExe "$pkg\exteraGramPC.exe"
+          Copy-Item -Recurse -Force "$repo\extera_runtime\*" "$pkg\extera_runtime\"
+          Get-ChildItem -Recurse -Directory "$pkg\extera_runtime" -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item -Force "$repo\extera_runtime\default_plugins\*.plugin" "$pkg\plugins\"
+          Copy-Item -Force "$repo\themes\exteraGram-Graphite.tdesktop-palette" "$pkg\themes\"
+
+          $pyZip = "$env:RUNNER_TEMP\python-3.13.3-embed-amd64.zip"
+          Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.13.3/python-3.13.3-embed-amd64.zip" -OutFile $pyZip
+          Expand-Archive -Path $pyZip -DestinationPath "$pkg\python" -Force
+          Set-Content -Path "$pkg\python\python313._pth" -Encoding ASCII -Value @(
+            "python313.zip",
+            ".",
+            "..",
+            "import site"
+          )
+
+          $zipOut = "$env:GITHUB_WORKSPACE\exteraGram-PC-13.2.2-win64.zip"
+          Compress-Archive -Path "$pkg\*" -DestinationPath $zipOut -Force
+          Get-Item $zipOut | Select-Object Name, Length
+
+      - name: Upload Windows portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: exteraGram-PC-13.2.2-win64-${{ env.BUILD_CONFIG }}
+          path: exteraGram-PC-13.2.2-win64.zip
+          retention-days: 30
+
+      - name: Attach bundle to GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: exteraGram-PC-13.2.2-win64.zip
