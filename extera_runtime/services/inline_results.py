@@ -406,6 +406,32 @@ _TZ_ALIASES: dict[str, str] = {
 }
 
 
+_TZ_OFFSETS_HOURS: dict[str, float] = {
+    "UTC": 0.0,
+    "Europe/Moscow": 3.0,
+    "Europe/Kyiv": 2.0,
+    "Asia/Almaty": 5.0,
+    "Europe/London": 0.0,
+    "Europe/Berlin": 1.0,
+    "Europe/Paris": 1.0,
+    "Asia/Dubai": 4.0,
+    "Asia/Tokyo": 9.0,
+    "America/New_York": -5.0,
+    "America/Los_Angeles": -8.0,
+    "Asia/Kolkata": 5.5,
+    "Europe/Istanbul": 3.0,
+    "Europe/Minsk": 3.0,
+    "Asia/Tbilisi": 4.0,
+}
+
+
+def _get_tz(tz_name: str) -> dt.tzinfo:
+    try:
+        return ZoneInfo(tz_name)
+    except Exception:
+        return dt.timezone(dt.timedelta(hours=_TZ_OFFSETS_HOURS.get(tz_name, 0.0)))
+
+
 def _eval_timezone(text: str) -> dict[str, Any] | None:
     s = text.strip()
     m_now = re.fullmatch(r"(?:time\s+in|время\s+в|now)\s+(.+)", s, flags=re.I)
@@ -414,7 +440,7 @@ def _eval_timezone(text: str) -> dict[str, Any] | None:
         tz_name = _TZ_ALIASES.get(place)
         if tz_name:
             try:
-                now = dt.datetime.now(ZoneInfo(tz_name))
+                now = dt.datetime.now(_get_tz(tz_name))
                 formatted = now.strftime("%H:%M (%d.%m.%Y)")
                 return {
                     "kind": "timezone",
@@ -433,9 +459,11 @@ def _eval_timezone(text: str) -> dict[str, Any] | None:
         dst_tz = _TZ_ALIASES.get(m_conv.group(4).strip().lower())
         if src_tz and dst_tz and 0 <= hh < 24 and 0 <= mm < 60:
             try:
-                today = dt.datetime.now(ZoneInfo(src_tz)).date()
-                src_dt = dt.datetime(today.year, today.month, today.day, hh, mm, tzinfo=ZoneInfo(src_tz))
-                dst_dt = src_dt.astimezone(ZoneInfo(dst_tz))
+                src_info = _get_tz(src_tz)
+                dst_info = _get_tz(dst_tz)
+                today = dt.datetime.now(src_info).date()
+                src_dt = dt.datetime(today.year, today.month, today.day, hh, mm, tzinfo=src_info)
+                dst_dt = src_dt.astimezone(dst_info)
                 out = dst_dt.strftime("%H:%M")
                 return {
                     "kind": "timezone",
